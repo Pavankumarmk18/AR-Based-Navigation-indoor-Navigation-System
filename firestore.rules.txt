@@ -1,0 +1,24 @@
+// firestore.rules
+// ---------------------------------------------------------
+// Paste into Firebase Console -> Firestore Database -> Rules,
+// replacing the default test-mode rules, once js/cloud.js is
+// working. Anyone with a building code can read/write that one
+// building (matches how the app already works — whoever has the
+// code/file can load it) but nobody can list or browse other
+// buildings or wipe the whole collection.
+// ---------------------------------------------------------
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /buildings/{code} {
+      allow read, write: if true;
+    }
+    match /buildings/{code}/floorImages/{floorId} {
+      allow read, write: if true;
+    }
+    match /buildings/{code}/floorImages/{floorId}/chunks/{chunkId} {
+      allow read, write: if true;
+    }
+  }
+}

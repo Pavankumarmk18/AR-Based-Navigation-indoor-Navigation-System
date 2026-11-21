@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600">
+  <!-- Background -->
+  <rect width="900" height="600" fill="#f8f9fa"/>
+
+  <!-- Grid -->
+  <defs>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#e0e0e0" stroke-width="0.5"/>
+    </pattern>
+  </defs>
+  <rect width="900" height="600" fill="url(#grid)"/>
+
+  <!-- Corridor - main horizontal -->
+  <rect x="60" y="240" width="780" height="120" fill="#e8e8e8" stroke="#ccc" stroke-width="2"/>
+
+  <!-- Room 101 -->
+  <rect x="60" y="80" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="150" y="135" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Room 101</text>
+
+  <!-- Room 102 -->
+  <rect x="280" y="80" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="370" y="135" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Room 102</text>
+
+  <!-- Lab 103 -->
+  <rect x="500" y="80" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="590" y="135" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Lab 103</text>
+
+  <!-- Stairs -->
+  <rect x="720" y="80" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="810" y="135" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Stairs</text>
+  <text x="810" y="155" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">▲</text>
+
+  <!-- Room 201 -->
+  <rect x="60" y="395" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="150" y="450" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Room 201</text>
+
+  <!-- Faculty Room -->
+  <rect x="280" y="395" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="370" y="450" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Faculty Room</text>
+
+  <!-- Library -->
+  <rect x="500" y="395" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="590" y="450" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Library</text>
+
+  <!-- Main Entrance -->
+  <rect x="720" y="395" width="180" height="140" fill="#fff" stroke="#999" stroke-width="1.5"/>
+  <text x="810" y="450" text-anchor="middle" font-family="system-ui" font-size="14" fill="#666">Main Entrance</text>
+  <text x="810" y="470" text-anchor="middle" font-family="system-ui" font-size="10" fill="#21A179">🚪</text>
+
+  <!-- Junction labels -->
+  <circle cx="150" cy="300" r="12" fill="#4A5163"/>
+  <text x="150" y="304" text-anchor="middle" font-family="system-ui" font-size="10" fill="#fff">A</text>
+  <circle cx="370" cy="300" r="12" fill="#4A5163"/>
+  <text x="370" y="304" text-anchor="middle" font-family="system-ui" font-size="10" fill="#fff">B</text>
+  <circle cx="590" cy="300" r="12" fill="#4A5163"/>
+  <text x="590" y="304" text-anchor="middle" font-family="system-ui" font-size="10" fill="#fff">C</text>
+  <circle cx="810" cy="300" r="12" fill="#4A5163"/>
+  <text x="810" y="304" text-anchor="middle" font-family="system-ui" font-size="10" fill="#fff">D</text>
+
+  <!-- Corridor labels -->
+  <text x="450" y="230" text-anchor="middle" font-family="system-ui" font-size="12" fill="#888" font-weight="600">MAIN CORRIDOR</text>
+
+  <!-- Scale indicator -->
+  <line x1="40" y1="560" x2="190" y2="560" stroke="#4A5163" stroke-width="2"/>
+  <text x="115" y="550" text-anchor="middle" font-family="system-ui" font-size="10" fill="#4A5163">5 meters</text>
+  <line x1="40" y1="555" x2="40" y2="565" stroke="#4A5163" stroke-width="2"/>
+  <line x1="190" y1="555" x2="190" y2="565" stroke="#4A5163" stroke-width="2"/>
+
+  <!-- North arrow -->
+  <g transform="translate(830, 50)">
+    <path d="M0 -20 L-10 0 L10 0 Z" fill="#E24C4C"/>
+    <text x="0" y="35" text-anchor="middle" font-family="system-ui" font-size="12" fill="#E24C4C" font-weight="bold">N</text>
+  </g>
+
+  <!-- Title -->
+  <text x="450" y="30" text-anchor="middle" font-family="system-ui" font-size="18" fill="#222" font-weight="600">Sample Building — Ground Floor</text>
+</svg>

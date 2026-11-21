@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigate — AR Indoor Navigation</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="chip"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2 L20 20 L12 15 L4 20 Z" fill="#FFB800"/></svg></span>
+    AR Indoor Navigation
+  </div>
+  <div class="nav-links">
+    <a href="index.html">Home</a>
+    <a href="admin.html">Admin</a>
+    <a href="navigate.html" class="active">Navigate</a>
+  </div>
+</div>
+
+<div class="shell">
+  <span class="eyebrow">WAYFINDING</span>
+  <h1 style="font-size:2.1rem;">Where to?</h1>
+
+  <div class="card" id="cloudSyncCard">
+    <div class="section-title"><h3 style="margin:0">Cloud building</h3></div>
+    <p class="muted">Load a building from the cloud. Select from the list or enter a code manually.</p>
+    <div class="field-row">
+      <div>
+        <label>Select building</label>
+        <select id="cloudBuildingSelect" style="width:100%;">
+          <option value="">— Loading buildings… —</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row" style="margin-top:8px;">
+      <div>
+        <label>Or enter code manually</label>
+        <input type="text" id="cloudCodeInput" placeholder="e.g. 7F3K9Q" maxlength="6" style="text-transform:uppercase;">
+      </div>
+    </div>
+    <div class="hero-actions" style="margin-top:6px;">
+      <button class="btn btn-dark btn-sm" id="btnCloudLoadNav">☁ Load building</button>
+    </div>
+    <p class="footnote" id="cloudStatusNav" style="margin-top:8px;"></p>
+  </div>
+
+  <div class="card" id="emptyState" style="display:none;">
+    <div class="empty">
+      <p>No dataset yet. <a href="admin.html">Build one in Admin</a>, or load the bundled sample building there.</p>
+    </div>
+  </div>
+
+  <div id="planner" style="display:none;">
+    <div class="card">
+      <div class="field-row">
+        <div>
+          <label>Floor</label>
+          <select id="floorSelect"></select>
+        </div>
+        <div>
+          <label>Starting point</label>
+          <select id="startSelect"></select>
+        </div>
+        <div>
+          <label>Destination</label>
+          <select id="destSelect"></select>
+        </div>
+      </div>
+      <div class="hero-actions" style="margin-top:14px;">
+        <button class="btn btn-ghost btn-sm" id="btnScanStart">📷 Scan QR to set starting point</button>
+        <button class="btn btn-primary" id="btnFindRoute">Find route</button>
+      </div>
+    </div>
+
+    <div class="card" id="routeCard" style="display:none;">
+      <div class="section-title">
+        <h3 style="margin:0" id="routeTitle">Route</h3>
+        <span class="badge mono" id="routeMeta"></span>
+      </div>
+
+      <!-- Floor Plan Preview -->
+      <div style="margin-bottom:12px;">
+        <label style="font-weight:600;font-size:.85rem;color:var(--graphite);">Floor Plan</label>
+        <div class="canvas-wrap" style="max-width:100%;margin-top:8px;border:1px solid var(--mist);border-radius:8px;overflow:hidden;background:#fafafa;">
+          <img id="floorPlanPreviewNav" src="" alt="Floor plan" style="width:100%;height:auto;display:block;max-height:250px;object-fit:contain;">
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="mapCanvas"></canvas>
+      </div>
+      <div id="stepsList" style="margin-top:12px;"></div>
+      <div class="hero-actions" style="margin-top:14px;">
+        <button class="btn btn-dark" id="btnStartAR">▶ Start AR Navigation</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR scan modal -->
+<div class="qr-modal" id="qrModal" style="display:none;">
+  <video id="qrVideo" playsinline muted></video>
+  <div class="qr-hint">Point the camera at a checkpoint QR code</div>
+  <button class="btn btn-ghost btn-sm" id="btnCancelScan">Cancel</button>
+</div>
+<canvas id="qrCanvas" style="display:none;"></canvas>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"></script>
+<script src="js/jsQR.min.js"></script>
+<script src="js/db.js"></script>
+<script src="js/cloud.js" type="module"></script>
+<script src="js/dataset.js"></script>
+<script src="js/database.js"></script>
+<script src="js/pathfinding.js"></script>
+<script src="js/navigate.js"></script>
+</body>
+</html>
