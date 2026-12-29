@@ -17,12 +17,25 @@
     <a href="index.html">Home</a>
     <a href="admin.html">Admin</a>
     <a href="navigate.html" class="active">Navigate</a>
+    <button class="btn btn-ghost btn-sm" onclick="AUTH.logout()">Logout</button>
   </div>
 </div>
 
 <div class="shell">
   <span class="eyebrow">WAYFINDING</span>
   <h1 style="font-size:2.1rem;">Where to?</h1>
+
+  <div class="card">
+    <div class="section-title"><h3 style="margin:0">Import dataset</h3></div>
+    <p class="muted">Load a building from a <code>.json</code> file exported from Admin.</p>
+    <div class="hero-actions" style="margin-top:6px;">
+      <label class="btn btn-dark btn-sm" style="cursor:pointer;">
+        📂 Open JSON file
+        <input type="file" id="jsonImportFile" accept="application/json" style="display:none;">
+      </label>
+    </div>
+    <p class="footnote" id="jsonImportStatus" style="margin-top:8px;"></p>
+  </div>
 
   <div class="card" id="cloudSyncCard">
     <div class="section-title"><h3 style="margin:0">Cloud building</h3></div>
@@ -81,14 +94,6 @@
         <span class="badge mono" id="routeMeta"></span>
       </div>
 
-      <!-- Floor Plan Preview -->
-      <div style="margin-bottom:12px;">
-        <label style="font-weight:600;font-size:.85rem;color:var(--graphite);">Floor Plan</label>
-        <div class="canvas-wrap" style="max-width:100%;margin-top:8px;border:1px solid var(--mist);border-radius:8px;overflow:hidden;background:#fafafa;">
-          <img id="floorPlanPreviewNav" src="" alt="Floor plan" style="width:100%;height:auto;display:block;max-height:250px;object-fit:contain;">
-        </div>
-      </div>
-
       <div class="canvas-wrap">
         <canvas id="mapCanvas"></canvas>
       </div>
@@ -108,13 +113,21 @@
 </div>
 <canvas id="qrCanvas" style="display:none;"></canvas>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  AUTH.guard();
+  // Hide admin link for non-admin users
+  if (AUTH.getRole() !== 'admin') {
+    document.querySelectorAll('a[href="admin.html"], a[href="index.html"]').forEach(el => el.style.display = 'none');
+  }
+</script>
 <script src="js/jsQR.min.js"></script>
 <script src="js/db.js"></script>
-<script src="js/cloud.js" type="module"></script>
+<script src="js/cloud.js"></script>
 <script src="js/dataset.js"></script>
 <script src="js/database.js"></script>
 <script src="js/pathfinding.js"></script>

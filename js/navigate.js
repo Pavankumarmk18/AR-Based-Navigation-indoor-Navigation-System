@@ -1,105 +1,88 @@
-// navigate.js - Route planning with Firebase Cloud support
-// Uses WPCloud from cloud.js (loaded as module in HTML)
-
-// Check if WPCloud is available globally
-const WPCloud = window.WPCloud || {
-  configured: () => false,
-  pull: async () => null,
-  push: async () => null,
-  listBuildings: async () => []
-};
-
-// syncDatasetToDB is defined in database.js, check if available globally
-const syncDatasetToDB = window.syncDatasetToDB || (async () => {
-  const floors = await WPDB.Floors.all();
-  if (floors.length > 0) return;
-  const data = await loadProjectDataset();
-  if (data) await WPDB.importAll(data);
-});
-
-// Fallback loadProjectDataset
-async function loadProjectDataset() {
-  const cloudCode = localStorage.getItem('wp_building_code');
-  if (cloudCode && WPCloud.configured()) {
-    try {
-      const data = await WPCloud.pull(cloudCode);
-      if (data) return data;
-    } catch (e) { /* fall through */ }
-  }
-  try {
-    const response = await fetch('dataset.json');
-    if (response.ok) return response.json();
-  } catch (e) { /* fall through */ }
-  const localData = localStorage.getItem('nav_dataset');
-  if (localData) return JSON.parse(localData);
-  if (window.MAP_DATASET) return window.MAP_DATASET;
-  return null;
-}
-
+/* navigate.js */
 (() => {
   const els = {
-    emptyState: document.getElementById('emptyState'),
-    planner: document.getElementById('planner'),
-    floorSelect: document.getElementById('floorSelect'),
-    startSelect: document.getElementById('startSelect'),
-    destSelect: document.getElementById('destSelect'),
-    btnFindRoute: document.getElementById('btnFindRoute'),
-    btnScanStart: document.getElementById('btnScanStart'),
-    routeCard: document.getElementById('routeCard'),
-    routeTitle: document.getElementById('routeTitle'),
-    routeMeta: document.getElementById('routeMeta'),
-    mapCanvas: document.getElementById('mapCanvas'),
-    stepsList: document.getElementById('stepsList'),
-    btnStartAR: document.getElementById('btnStartAR'),
-    qrModal: document.getElementById('qrModal'),
-    qrVideo: document.getElementById('qrVideo'),
-    qrCanvas: document.getElementById('qrCanvas'),
-    btnCancelScan: document.getElementById('btnCancelScan'),
-    floorPlanPreview: document.getElementById('floorPlanPreviewNav'),
+    emptyState:          document.getElementById('emptyState'),
+    planner:             document.getElementById('planner'),
+    floorSelect:         document.getElementById('floorSelect'),
+    startSelect:         document.getElementById('startSelect'),
+    destSelect:          document.getElementById('destSelect'),
+    btnFindRoute:        document.getElementById('btnFindRoute'),
+    btnScanStart:        document.getElementById('btnScanStart'),
+    routeCard:           document.getElementById('routeCard'),
+    routeTitle:          document.getElementById('routeTitle'),
+    routeMeta:           document.getElementById('routeMeta'),
+    mapCanvas:           document.getElementById('mapCanvas'),
+    stepsList:           document.getElementById('stepsList'),
+    btnStartAR:          document.getElementById('btnStartAR'),
+    qrModal:             document.getElementById('qrModal'),
+    qrVideo:             document.getElementById('qrVideo'),
+    qrCanvas:            document.getElementById('qrCanvas'),
+    btnCancelScan:       document.getElementById('btnCancelScan'),
+    floorPlanPreview:    null,
     cloudBuildingSelect: document.getElementById('cloudBuildingSelect'),
-    cloudCodeInput: document.getElementById('cloudCodeInput'),
-    btnCloudLoadNav: document.getElementById('btnCloudLoadNav'),
-    cloudStatusNav: document.getElementById('cloudStatusNav'),
+    cloudCodeInput:      document.getElementById('cloudCodeInput'),
+    btnCloudLoadNav:     document.getElementById('btnCloudLoadNav'),
+    cloudStatusNav:      document.getElementById('cloudStatusNav'),
+    jsonImportFile:      document.getElementById('jsonImportFile'),
+    jsonImportStatus:    document.getElementById('jsonImportStatus'),
   };
 
   let floors = [], currentFloor = null, floorImage = null, nodes = [], edges = [];
-  let lastResult = null;
-  let currentFloorImgPath = '';
-
+  let lastResult = null, currentFloorImgPath = '';
   let scanStream = null, scanRAF = null;
 
-  // Cloud building selection
+  // ── helpers ──────────────────────────────────────────────
+  function cloud() { return window.WPCloud || null; }
+
+  // ── cloud building list ───────────────────────────────────
   async function loadCloudBuildings() {
-    if (!els.cloudBuildingSelect) return;
-    els.cloudBuildingSelect.innerHTML = '<option>— Loading buildings… —</option>';
+    const c = cloud();
+    if (!c || !c.configured()) {
+      els.cloudBuildingSelect.innerHTML = '<option value="">— Firebase not configured —</option>';
+      return;
+    }
+    els.cloudBuildingSelect.innerHTML = '<option value="">— Loading… —</option>';
     try {
-      if (!WPCloud.configured()) {
-        els.cloudBuildingSelect.innerHTML = '<option>Firebase not configured</option>';
+      const buildings = await c.listBuildings();
+      if (!buildings.length) {
+        els.cloudBuildingSelect.innerHTML = '<option value="">— No buildings saved yet —</option>';
         return;
       }
-      const buildings = await WPCloud.listBuildings();
-      els.cloudBuildingSelect.innerHTML = buildings.map(b =>
-        `<option value="${b.code}">${b.name} (${b.code})</option>`
-      ).join('') || '<option>No buildings found</option>';
+      els.cloudBuildingSelect.innerHTML =
+        '<option value="">— Select a building —</option>' +
+        buildings.map(b => `<option value="${b.code}">${b.name} (${b.code})</option>`).join('');
     } catch (e) {
-      console.warn('Could not load buildings:', e);
-      els.cloudBuildingSelect.innerHTML = '<option>Load failed</option>';
+      console.error('listBuildings failed:', e);
+      els.cloudBuildingSelect.innerHTML = '<option value="">— Failed to load —</option>';
     }
   }
 
+  // ── load a dataset into IndexedDB then refresh UI ─────────
+  async function loadDataset(json) {
+    await WPDB.importAll(json, { replace: true });
+    await init();
+  }
+
+  // ── main init ─────────────────────────────────────────────
   async function init() {
-    await syncDatasetToDB();
     floors = await WPDB.Floors.all();
+
+    // hide/show planner
+    els.planner.style.display  = floors.length ? 'block' : 'none';
+    els.emptyState.style.display = floors.length ? 'none'  : 'block';
+
     if (!floors.length) {
-      els.emptyState.style.display = 'block';
+      await loadCloudBuildings();
       return;
     }
-    els.planner.style.display = 'block';
-    els.floorSelect.innerHTML = floors.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+
+    els.floorSelect.innerHTML = floors.map(f =>
+      `<option value="${f.id}">${f.name}</option>`).join('');
     await loadFloor(floors[0].id);
     await loadCloudBuildings();
   }
 
+  // ── floor loader ──────────────────────────────────────────
   async function loadFloor(id) {
     currentFloor = floors.find(f => f.id === id) || await WPDB.Floors.get(id);
     if (!currentFloor) return;
@@ -107,35 +90,28 @@ async function loadProjectDataset() {
     nodes = await WPDB.Nodes.byFloor(currentFloor.id);
     edges = await WPDB.Edges.byFloor(currentFloor.id);
 
-    const opts = nodes.slice().sort((a, b) => a.label.localeCompare(b.label))
+    const opts = nodes.slice()
+      .sort((a, b) => a.label.localeCompare(b.label))
       .map(n => `<option value="${n.id}">${n.label}</option>`).join('');
     els.startSelect.innerHTML = opts;
-    els.destSelect.innerHTML = opts;
+    els.destSelect.innerHTML  = opts;
     if (nodes.length > 1) els.destSelect.selectedIndex = 1;
 
-    // Resolve relative image paths
-    let imgPath = currentFloor.imageData || '';
-    if (imgPath && !imgPath.startsWith('http') && !imgPath.startsWith('data:')) {
-      imgPath = window.location.pathname.startsWith('/')
-        ? '/' + imgPath
-        : imgPath;
+    const imgSrc = currentFloor.imageData || '';
+    currentFloorImgPath = imgSrc;
+
+    if (els.floorPlanPreview) {
+      els.floorPlanPreview.src = imgSrc;
+      els.floorPlanPreview.alt = currentFloor.name;
+      els.floorPlanPreview.style.display = imgSrc ? 'block' : 'none';
     }
 
-    floorImage = new Image();
-    floorImage.src = imgPath;
-    floorImage.onload = () => {
-      console.log("Floor image loaded:", imgPath);
-    };
-    floorImage.onerror = (e) => {
-      console.warn("Failed to load floor image:", imgPath);
-    };
-
-    currentFloorImgPath = imgPath;
-
-    // Show floor plan preview with fallback
-    if (els.floorPlanPreview) {
-      els.floorPlanPreview.src = imgPath || '';
-      els.floorPlanPreview.alt = currentFloor.name;
+    if (!imgSrc) {
+      floorImage = null;
+    } else {
+      floorImage = new Image();
+      if (imgSrc.startsWith('http')) floorImage.crossOrigin = 'anonymous';
+      floorImage.src = imgSrc;
     }
 
     els.routeCard.style.display = 'none';
@@ -143,15 +119,19 @@ async function loadProjectDataset() {
 
   els.floorSelect.addEventListener('change', () => loadFloor(els.floorSelect.value));
 
+  // ── find route ────────────────────────────────────────────
   els.btnFindRoute.addEventListener('click', () => {
     const startId = els.startSelect.value, destId = els.destSelect.value;
-    if (!startId || !destId) return;
-    if (startId === destId) { alert('Pick two different points.'); return; }
-
+    if (!startId || !destId || startId === destId) {
+      alert('Pick two different points.');
+      return;
+    }
     const result = WPPath.dijkstra(nodes, edges, startId, destId);
-    if (!result) { alert('No walkable path—check connections in Admin.'); return; }
+    if (!result) { alert('No walkable path — check connections in Admin.'); return; }
 
-    const pathNodes = result.path.map(id => Object.assign({ __pxPerMeter: currentFloor.pxPerMeter || 1 }, nodes.find(n => n.id === id)));
+    const pathNodes = result.path.map(id =>
+      Object.assign({ __pxPerMeter: currentFloor.pxPerMeter || 1 },
+        nodes.find(n => n.id === id)));
     const steps = WPPath.buildSteps(pathNodes, currentFloor.northOffsetDeg || 0);
     lastResult = { pathNodes, steps, distanceM: result.distanceM };
     renderRoute();
@@ -161,40 +141,38 @@ async function loadProjectDataset() {
     const { pathNodes, steps, distanceM } = lastResult;
     els.routeCard.style.display = 'block';
     els.routeTitle.textContent = `${pathNodes[0].label} → ${pathNodes[pathNodes.length - 1].label}`;
-    const minutes = Math.max(1, Math.round(distanceM / 1.2 / 60));
-    els.routeMeta.textContent = `${distanceM.toFixed(0)} m · ~${minutes} min walk`;
-
-    if (els.floorPlanPreview && currentFloorImgPath) {
-      els.floorPlanPreview.src = currentFloorImgPath;
-      els.floorPlanPreview.alt = currentFloor.name;
-    }
-
+    const mins = Math.max(1, Math.round(distanceM / 1.2 / 60));
+    els.routeMeta.textContent = `${distanceM.toFixed(0)} m · ~${mins} min walk`;
     drawMap(pathNodes);
-
-    els.stepsList.innerHTML = steps.map((s, i) => `
-      <div class="list-row">
-        <span>${i + 1}. ${s.instruction}</span>
-        <span class="mono muted">${s.distM.toFixed(0)} m</span>
-      </div>`).join('') + `
-      <div class="list-row"><span>🏁 Arrive at ${pathNodes[pathNodes.length - 1].label}</span><span></span></div>`;
+    els.stepsList.innerHTML = steps.map((s, i) =>
+      `<div class="list-row"><span>${i + 1}. ${s.instruction}</span>
+       <span class="mono muted">${s.distM.toFixed(0)} m</span></div>`
+    ).join('') +
+    `<div class="list-row"><span>🏁 Arrive at ${pathNodes[pathNodes.length - 1].label}</span><span></span></div>`;
   }
 
   function drawMap(pathNodes) {
     const canvas = els.mapCanvas;
-    const draw = () => {
-      canvas.width = currentFloor.widthPx; canvas.height = currentFloor.heightPx;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Fallback grid background
-      ctx.fillStyle = '#f8f9fa';
+    const draw = () => {
+      canvas.width  = currentFloor.widthPx  || 900;
+      canvas.height = currentFloor.heightPx || 600;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#f0f2f5';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      if (floorImage && floorImage.complete) {
+      if (floorImage && floorImage.complete && floorImage.naturalWidth > 0) {
         ctx.drawImage(floorImage, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.strokeStyle = '#dde1e7'; ctx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }
+        for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }
+        ctx.fillStyle = '#99a'; ctx.font = '13px Inter,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('Floor plan image not available', canvas.width/2, 20);
       }
 
-      ctx.strokeStyle = 'rgba(74,81,99,.25)';
+      ctx.strokeStyle = 'rgba(74,81,99,.3)';
       ctx.lineWidth = Math.max(1, canvas.width * 0.0015);
       edges.forEach(e => {
         const a = nodes.find(n => n.id === e.aId), b = nodes.find(n => n.id === e.bId);
@@ -204,8 +182,7 @@ async function loadProjectDataset() {
 
       ctx.strokeStyle = '#FFB800';
       ctx.lineWidth = Math.max(3, canvas.width * 0.005);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
       pathNodes.forEach((n, i) => i === 0 ? ctx.moveTo(n.x, n.y) : ctx.lineTo(n.x, n.y));
       ctx.stroke();
@@ -213,13 +190,26 @@ async function loadProjectDataset() {
       const r = Math.max(9, canvas.width * 0.012);
       pathNodes.forEach((n, i) => {
         ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = i === 0 ? '#21A179' : (i === pathNodes.length - 1 ? '#E24C4C' : '#0E1420');
+        ctx.fillStyle = i === 0 ? '#21A179' : (i === pathNodes.length-1 ? '#E24C4C' : '#0E1420');
         ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+        ctx.fillStyle = '#0E1420';
+        ctx.font = `bold ${Math.max(11,r)}px Inter,sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(n.label, n.x, n.y - r - 4);
       });
     };
-    if (floorImage.complete) draw(); else floorImage.onload = draw;
+
+    if (!floorImage) {
+      draw();
+    } else if (floorImage.complete) {
+      draw();
+    } else {
+      floorImage.onload  = draw;
+      floorImage.onerror = draw;
+    }
   }
 
+  // ── start AR ──────────────────────────────────────────────
   els.btnStartAR.addEventListener('click', () => {
     if (!lastResult) return;
     sessionStorage.setItem('wp_route', JSON.stringify({
@@ -233,50 +223,58 @@ async function loadProjectDataset() {
     location.href = 'ar.html';
   });
 
-  // Cloud building load
-  if (els.btnCloudLoadNav) {
-    els.btnCloudLoadNav.addEventListener('click', async () => {
-      const code = els.cloudCodeInput.value.trim();
-      if (!code) return;
+  // ── cloud: dropdown select ────────────────────────────────
+  els.cloudBuildingSelect.addEventListener('change', async () => {
+    const code = els.cloudBuildingSelect.value;
+    if (!code) return;
+    els.cloudStatusNav.textContent = 'Loading…';
+    try {
+      const data = await cloud().pull(code);
+      if (!data) { els.cloudStatusNav.textContent = 'No building found.'; return; }
+      localStorage.setItem('wp_building_code', code);
+      els.cloudStatusNav.textContent = `✓ Loaded ${code}`;
+      await loadDataset(data);
+    } catch (e) { els.cloudStatusNav.textContent = 'Error: ' + e.message; }
+  });
 
-      if (!WPCloud.configured()) {
-        els.cloudStatusNav.textContent = 'Firebase not configured';
-        return;
-      }
+  // ── cloud: manual code ────────────────────────────────────
+  els.btnCloudLoadNav.addEventListener('click', async () => {
+    const code = els.cloudCodeInput.value.trim().toUpperCase();
+    if (!code) { els.cloudStatusNav.textContent = 'Enter a building code first.'; return; }
+    const c = cloud();
+    if (!c || !c.configured()) { els.cloudStatusNav.textContent = 'Firebase not configured.'; return; }
+    els.cloudStatusNav.textContent = 'Loading…';
+    try {
+      const data = await c.pull(code);
+      if (!data) { els.cloudStatusNav.textContent = 'No building found with that code.'; return; }
+      localStorage.setItem('wp_building_code', code);
+      els.cloudStatusNav.textContent = `✓ Loaded ${code}`;
+      await loadDataset(data);
+    } catch (e) { els.cloudStatusNav.textContent = 'Error: ' + e.message; }
+  });
 
-      els.cloudStatusNav.textContent = 'Loading…';
-      try {
-        const data = await WPCloud.pull(code);
-        if (!data) {
-          els.cloudStatusNav.textContent = 'No building found with that code.';
-          return;
-        }
-        await WPDB.importAll(data, { replace: true });
-        localStorage.setItem('wp_building_code', code.toUpperCase());
-        els.cloudStatusNav.textContent = `Loaded building ${code.toUpperCase()}.`;
-        await init();
-      } catch (e) {
-        els.cloudStatusNav.textContent = 'Error: ' + e.message;
-      }
-    });
-  }
+  // ── JSON file import ──────────────────────────────────────
+  els.jsonImportFile.addEventListener('change', async () => {
+    const file = els.jsonImportFile.files[0];
+    if (!file) return;
+    els.jsonImportStatus.textContent = 'Reading…';
+    try {
+      const json = JSON.parse(await file.text());
+      els.jsonImportStatus.textContent = `✓ Loaded "${file.name}"`;
+      await loadDataset(json);
+    } catch (e) { els.jsonImportStatus.textContent = 'Error: ' + e.message; }
+    els.jsonImportFile.value = '';
+  });
 
-  // QR scan to set start
+  // ── QR scan ───────────────────────────────────────────────
   els.btnScanStart.addEventListener('click', async () => {
-    if (typeof jsQR === 'undefined') {
-      alert('QR library loaded. Please wait...');
-      return;
-    }
     els.qrModal.style.display = 'flex';
     try {
       scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       els.qrVideo.srcObject = scanStream;
       await els.qrVideo.play();
       scanLoop();
-    } catch (e) {
-      alert('Camera access failed: ' + e.message);
-      closeScan();
-    }
+    } catch (e) { alert('Camera access failed: ' + e.message); closeScan(); }
   });
   els.btnCancelScan.addEventListener('click', closeScan);
 
@@ -315,28 +313,6 @@ async function loadProjectDataset() {
     scanStream = null;
   }
 
-  // Auto-load cloud buildings on selection change
-  if (els.cloudBuildingSelect) {
-    els.cloudBuildingSelect.addEventListener('change', async () => {
-      const code = els.cloudBuildingSelect.value;
-      if (!code) return;
-
-      els.cloudStatusNav.textContent = 'Loading…';
-      try {
-        const data = await WPCloud.pull(code);
-        if (!data) {
-          els.cloudStatusNav.textContent = 'No building found.';
-          return;
-        }
-        await WPDB.importAll(data, { replace: true });
-        localStorage.setItem('wp_building_code', code);
-        els.cloudStatusNav.textContent = `Loaded ${code}`;
-        await init();
-      } catch (e) {
-        els.cloudStatusNav.textContent = 'Error: ' + e.message;
-      }
-    });
-  }
-
-  init();
+  // ── boot ──────────────────────────────────────────────────
+  window.addEventListener('load', init);
 })();

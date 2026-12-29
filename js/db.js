@@ -1,6 +1,6 @@
 /* ===================================================================
    db.js — tiny promise-based IndexedDB wrapper.
-   Everything the app knows about a campus (floors, nodes, edges)
+   Everything the app knows about a campus (floors, nodes, edges, vertical_connections)
    lives here, in the browser, on-device. No server required.
 
    Schema
@@ -9,11 +9,12 @@
              widthPx, heightPx, pxPerMeter, northOffsetDeg, createdAt }
    nodes:  { id, floorId, x, y, label, type }   // type: room|junction|entrance|stairs|lift
    edges:  { id, floorId, aId, bId, distanceM }
+   vertical_connections: { connection_type, floor_from, floor_to, x, y, source_id, target_id }
 =================================================================== */
 
 const WPDB = (() => {
   const DB_NAME = 'waypoint-ar-db';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;  // Incremented to add vertical_connections store
   let dbPromise = null;
 
   function open() {
@@ -32,6 +33,11 @@ const WPDB = (() => {
         if (!db.objectStoreNames.contains('edges')) {
           const s = db.createObjectStore('edges', { keyPath: 'id' });
           s.createIndex('floorId', 'floorId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('vertical_connections')) {
+          const s = db.createObjectStore('vertical_connections', { keyPath: 'id' });
+          s.createIndex('floor_from', 'floor_from', { unique: false });
+          s.createIndex('floor_to', 'floor_to', { unique: false });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -119,14 +125,30 @@ const WPDB = (() => {
     remove: (id) => del('edges', id)
   };
 
+  // ---------- Vertical Connections ----------
+  const VerticalConnections = {
+    all: () => getAll('vertical_connections'),
+    byFloorFrom: (floorId) => getAll('vertical_connections', 'floor_from', floorId),
+    byFloorTo: (floorId) => getAll('vertical_connections', 'floor_to', floorId),
+    create: (data) => {
+      const vc = Object.assign({ id: uid('vc') }, data);
+      return put('vertical_connections', vc).then(() => vc);
+    },
+    remove: (id) => del('vertical_connections', id),
+    clear: async () => {
+      const all = await getAll('vertical_connections');
+      for (const vc of all) await del('vertical_connections', vc.id);
+    }
+  };
+
   // ---------- Export / Import (this is the "dataset file") ----------
   async function exportAll() {
-    const [floors, nodes, edges] = await Promise.all([
-      getAll('floors'), getAll('nodes'), getAll('edges')
+    const [floors, nodes, edges, vertical_connections] = await Promise.all([
+      getAll('floors'), getAll('nodes'), getAll('edges'), getAll('vertical_connections')
     ]);
     return {
       meta: { app: 'waypoint-ar', version: 1, exportedAt: new Date().toISOString() },
-      floors, nodes, edges
+      floors, nodes, edges, vertical_connections
     };
   }
 
@@ -180,23 +202,54 @@ const WPDB = (() => {
       throw new Error('No floors found in dataset. Expected "floors" array.');
     }
 
+    const db = await open();
+
     if (replace) {
-      const [existingFloors, existingNodes, existingEdges] = await Promise.all([getAll('floors'), getAll('nodes'), getAll('edges')]);
-      for (const f of existingFloors) await del('floors', f.id);
-      for (const n of existingNodes) await del('nodes', n.id);
-      for (const e of existingEdges) await del('edges', e.id);
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['floors','nodes','edges'], 'readwrite');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        const clearReqs = [
+          tx.objectStore('floors').clear(),
+          tx.objectStore('nodes').clear(),
+          tx.objectStore('edges').clear()
+        ];
+      });
     }
 
-    for (const f of floors) await put('floors', f);
-    for (const n of json.nodes || []) await put('nodes', n);
-    for (const e of json.edges || []) await put('edges', e);
+    // Save floors (with imageData) in one transaction
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('floors', 'readwrite');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      const store = tx.objectStore('floors');
+      for (const f of floors) store.put(f);
+    });
 
-    // Handle vertical connections if present
+    // Save nodes in one transaction
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('nodes', 'readwrite');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      const store = tx.objectStore('nodes');
+      for (const n of (json.nodes || [])) store.put(n);
+    });
+
+    // Save edges in one transaction
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('edges', 'readwrite');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      const store = tx.objectStore('edges');
+      for (const e of (json.edges || [])) store.put(e);
+    });
+
+    // Handle vertical connections if present - store in IndexedDB
     if (json.vertical_connections && Array.isArray(json.vertical_connections)) {
-      // Store in localStorage for now as IndexedDB doesn't have this store
-      const existing = JSON.parse(localStorage.getItem('wp_vertical_connections') || '[]');
-      const updated = [...existing, ...json.vertical_connections];
-      localStorage.setItem('wp_vertical_connections', JSON.stringify(updated));
+      for (const vc of json.vertical_connections) {
+        const vcData = Object.assign({ id: uid('vc') }, vc);
+        await put('vertical_connections', vcData);
+      }
     }
 
     return true;
@@ -209,5 +262,5 @@ const WPDB = (() => {
     return json;
   }
 
-  return { Floors, Nodes, Edges, exportAll, importAll, loadSample, uid };
+  return { Floors, Nodes, Edges, VerticalConnections, exportAll, importAll, loadSample, uid };
 })();

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login — AR Indoor Navigation</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="chip">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2 L20 20 L12 15 L4 20 Z" fill="#FFB800"/></svg>
+    </span>
+    AR Indoor Navigation
+  </div>
+</div>
+
+<div class="shell" style="max-width:420px;">
+  <span class="eyebrow">AUTHENTICATION</span>
+  <h1 style="font-size:2.1rem;">Sign in</h1>
+
+  <div class="card">
+    <p class="muted" style="margin-top:0;">Enter your credentials to continue.</p>
+
+    <div id="loginError" style="display:none; background:#FCEBEA; color:#E24C4C; border-radius:8px; padding:10px 14px; font-size:.88rem; font-weight:600; margin-bottom:12px;"></div>
+
+    <label for="username">Username</label>
+    <input type="text" id="username" placeholder="Enter username" autocomplete="username">
+
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="Enter password" autocomplete="current-password">
+
+    <div class="hero-actions" style="margin-top:18px;">
+      <button class="btn btn-primary" id="btnLogin" style="width:100%; justify-content:center;">Sign in →</button>
+    </div>
+  </div>
+
+  <p class="footnote" style="margin-top:14px; text-align:center;">
+    Admin can access all pages. Users can only access Navigate.
+  </p>
+</div>
+
+<script src="js/auth.js"></script>
+<script>
+  // If already logged in, redirect
+  if (AUTH.getRole()) {
+    window.location.href = AUTH.getRole() === 'admin' ? 'index.html' : 'navigate.html';
+  }
+
+  function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const err = document.getElementById('loginError');
+
+    const role = AUTH.login(username, password);
+    if (!role) {
+      err.textContent = 'Invalid username or password.';
+      err.style.display = 'block';
+      return;
+    }
+    err.style.display = 'none';
+    window.location.href = role === 'admin' ? 'index.html' : 'navigate.html';
+  }
+
+  document.getElementById('btnLogin').addEventListener('click', doLogin);
+  document.getElementById('password').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+</script>
+</body>
+</html>

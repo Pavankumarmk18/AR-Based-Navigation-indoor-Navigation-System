@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head><meta charset="UTF-8"><title>Firebase Debug</title></head>
+<body>
+<h2>Firebase Debug</h2>
+<pre id="out" style="background:#111;color:#0f0;padding:16px;font-size:13px;white-space:pre-wrap;"></pre>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script>
+const out = document.getElementById('out');
+function log(msg) { out.textContent += msg + '\n'; console.log(msg); }
+
+window.addEventListener('load', async () => {
+  log('=== Firebase Debug ===');
+
+  // Step 1: init
+  try {
+    firebase.initializeApp({
+      apiKey: "AIzaSyCVTXyMN6VaJNfJXS2ImKXbj9Pff-GTySw",
+      authDomain: "ar-based-indoor-navigation.firebaseapp.com",
+      projectId: "ar-based-indoor-navigation",
+      storageBucket: "ar-based-indoor-navigation.firebasestorage.app",
+      messagingSenderId: "337611458433",
+      appId: "1:337611458433:web:68f3374704f46295974a80"
+    });
+    log('✓ Firebase initialized');
+  } catch(e) { log('✗ Init failed: ' + e.message); return; }
+
+  // Step 2: Firestore connection
+  let db;
+  try {
+    db = firebase.firestore();
+    log('✓ Firestore instance created');
+  } catch(e) { log('✗ Firestore failed: ' + e.message); return; }
+
+  // Step 3: list buildings collection
+  try {
+    log('... querying buildings collection');
+    const snap = await db.collection('buildings').get();
+    log('✓ Query succeeded. Docs found: ' + snap.size);
+    snap.forEach(doc => {
+      const d = doc.data();
+      const ds = d.dataset || d;
+      log('  → ' + doc.id + ' | floors: ' + (ds.floors?.length||0) + ' | nodes: ' + (ds.nodes?.length||0));
+    });
+    if (snap.size === 0) log('  (collection is empty or rules blocking list)');
+  } catch(e) {
+    log('✗ Query failed: [' + e.code + '] ' + e.message);
+  }
+});
+</script>
+</body>
+</html>

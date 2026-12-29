@@ -19,6 +19,7 @@
     <a href="index.html" class="active">Home</a>
     <a href="admin.html">Admin</a>
     <a href="navigate.html">Navigate</a>
+    <button class="btn btn-ghost btn-sm" onclick="AUTH.logout()">Logout</button>
   </div>
 </div>
 
@@ -93,5 +94,7 @@
   (localhost or HTTPS). See README.md for run &amp; deploy instructions.</p>
 </div>
 
+<script src="js/auth.js"></script>
+<script>AUTH.guard();</script>
 </body>
 </html>
